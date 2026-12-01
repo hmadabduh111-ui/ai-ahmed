@@ -252,27 +252,47 @@ class LocalLlmManager(private val context: Context) {
         if (kbArticles.isNotEmpty()) {
             sb.append(
                 if (isArabicUi) {
-                    "معلومات مؤكدة من قاعدة المعرفة المحلية (بدون نموذج GGUF محمّل):\n\n"
+                    "معلومات مؤكدة من موسوعة ElectroMind المحلية (بدون نموذج GGUF محمّل):\n\n"
                 } else {
-                    "Confirmed Reference from Local Knowledge Base (No GGUF Model Loaded):\n\n"
+                    "Confirmed Reference from Local Encyclopedia (No GGUF Model Loaded):\n\n"
                 }
             )
             kbArticles.take(2).forEach { art ->
                 sb.append("• ").append(if (isArabicUi) art.titleAr else art.titleEn).append("\n")
-                sb.append(if (isArabicUi) art.detailsAr else art.detailsEn).append("\n")
-                val diag = if (isArabicUi) art.diagnosticsAr else art.diagnosticsEn
-                if (diag.isNotBlank()) {
-                    sb.append(if (isArabicUi) "الفحص والاحتمالات: " else "Diagnostics & Probabilities: ")
-                    sb.append(diag).append("\n")
+                sb.append(if (isArabicUi) art.summaryAr else art.summaryEn).append("\n")
+                val principle = if (isArabicUi) art.principleAr else art.principleEn
+                if (principle.isNotBlank()) {
+                    sb.append(if (isArabicUi) "مبدأ العمل: " else "Principle: ")
+                    sb.append(principle).append("\n")
+                }
+                val pins = if (isArabicUi) art.pinsAr else art.pinsEn
+                if (pins.isNotBlank()) {
+                    sb.append(if (isArabicUi) "الأطراف: " else "Pinout: ")
+                    sb.append(pins).append("\n")
+                }
+                val faults = if (isArabicUi) art.faultsAr else art.faultsEn
+                if (faults.isNotBlank()) {
+                    sb.append(if (isArabicUi) "الأعطال المحتملة: " else "Likely Faults: ")
+                    sb.append(faults).append("\n")
+                }
+                val testing = if (isArabicUi) art.testingAr else art.testingEn
+                if (testing.isNotBlank()) {
+                    sb.append(if (isArabicUi) "الفحص الآمن: " else "Safe Testing: ")
+                    sb.append(testing).append("\n")
+                }
+                val note = if (isArabicUi) art.confidenceNoteAr else art.confidenceNoteEn
+                if (note.isNotBlank()) {
+                    sb.append(if (isArabicUi) "ملاحظة دقة: " else "Accuracy Note: ")
+                    sb.append(note).append("\n")
                 }
                 sb.append("\n")
             }
         } else {
             sb.append(
                 if (isArabicUi) {
-                    "لا يوجد نموذج GGUF محمّل حالياً، ولم يتم العثور على مقال مطابق تماماً في قاعدة المعرفة لسؤالك: \"$query\". يمكنك تحميل ملف Qwen2.5-0.5B-Instruct Q4_0 من الإعدادات أو تصفح مكتبة الإلكترونيات."
+                    "لا يوجد نموذج GGUF محمّل حالياً، ولم يتم العثور على مقال مطابق تماماً في قاعدة المعرفة لسؤالك: \"$query\". يمكنك تحميل ملف Qwen2.5-0.5B-Instruct Q4_0 من الإعدادات أو تصفح موسوعة الإلكترونيات."
                 } else {
-                    "No GGUF model is currently loaded, and no exact match was found in the local Knowledge Base for: \"$query\". Load a Qwen2.5-0.5B-Instruct Q4_0 GGUF file in Settings or explore the Electronics Library."
+                    "No GGUF model is currently loaded, and no strict match was found in the local Encyclopedia for: \"$query\". Load a Qwen2.5-0.5B-Instruct Q4_0 GGUF file in Settings or explore the Electronics Encyclopedia."
                 }
             )
             sb.append("\n\n")

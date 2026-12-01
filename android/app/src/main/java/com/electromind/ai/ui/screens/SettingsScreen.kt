@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -49,11 +50,15 @@ fun SettingsScreen(
     vm: ElectroMindViewModel,
     onBack: () -> Unit,
     onPickModel: () -> Unit,
+    onPickKnowledgePack: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val settings by vm.settings.collectAsState()
     val modelState by vm.modelState.collectAsState()
     val deviceSnap by vm.deviceSnapshot.collectAsState()
+    val kbCount by vm.kbTotalCount.collectAsState()
+    val ftsMode by vm.ftsMode.collectAsState()
+    val packBanner by vm.packImportBanner.collectAsState()
     val isArabic = settings.languageCode == "ar"
 
     LaunchedEffect(Unit) {
@@ -251,6 +256,35 @@ fun SettingsScreen(
                     checked = settings.batteryThermalGuard,
                     onCheckedChange = { vm.setBatteryThermalGuard(it) }
                 )
+            }
+        }
+
+        // Local Encyclopedia Pack Management
+        SectionCard(title = stringResource(R.string.kb_pack_section_title)) {
+            Text(
+                text = stringResource(R.string.kb_stats_badge, kbCount, ftsMode.uppercase()),
+                style = MaterialTheme.typography.labelLarge,
+                color = ElectroColors.ElectricBlue
+            )
+            Text(
+                text = stringResource(R.string.kb_pack_section_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = ElectroColors.TextSecondary
+            )
+            packBanner?.let { banner ->
+                Text(
+                    text = if (isArabic) banner.messageAr else banner.messageEn,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (banner.isSuccess) ElectroColors.Success else ElectroColors.Danger
+                )
+            }
+            OutlinedButton(
+                onClick = onPickKnowledgePack,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.MenuBook, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.kb_import_pack))
             }
         }
 

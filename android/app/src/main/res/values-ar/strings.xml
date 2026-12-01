@@ -44,11 +44,29 @@
     <string name="chat_prompt_chip_4">تفسير قراءة 0.0V</string>
 
     <!-- Knowledge Base -->
-    <string name="kb_title">موسوعة الإلكترونيات</string>
-    <string name="kb_search_hint">ابحث عن المكونات، الأعطال، IC، القياسات…</string>
+    <string name="kb_title">موسوعة الإلكترونيات الشاملة</string>
+    <string name="kb_search_hint">ابحث بالاسم، الاختصار (MOSFET, ESR)، أو العطل…</string>
     <string name="kb_all_categories">الكل</string>
     <string name="kb_ask_ai">اسأل الذكاء الاصطناعي عن هذا الموضوع</string>
     <string name="kb_no_results">لا توجد نتائج مطابقة في قاعدة المعرفة المحلية.</string>
+    <string name="kb_stats_badge">%1$d مرجع • محرك %2$s</string>
+    <string name="kb_import_pack">استيراد حزمة JSON</string>
+    <string name="kb_pack_section_title">توسيع موسوعة المعرفة المحلية</string>
+    <string name="kb_pack_section_desc">الموسوعة مفصولة في حزم JSON محلية. يمكنك استيراد حزم معرفية إضافية بصيغة .json مباشرة من ذاكرة الهاتف دون إنترنت.</string>
+    <string name="kb_detail_symbol">الرمز والمخطط التوضيحي المحلي</string>
+    <string name="kb_detail_function">الوظيفة الأساسية</string>
+    <string name="kb_detail_principle">مبدأ العمل</string>
+    <string name="kb_detail_types">الأنواع والتصنيفات</string>
+    <string name="kb_detail_pins">الأطراف وطريقة التوصيل</string>
+    <string name="kb_detail_specs">المواصفات الفنية المهمة</string>
+    <string name="kb_detail_uses">الاستخدامات الشائعة</string>
+    <string name="kb_detail_faults">الأعطال الشائعة</string>
+    <string name="kb_detail_testing">طرق الفحص الآمن</string>
+    <string name="kb_detail_examples">أمثلة عملية</string>
+    <string name="kb_detail_similar">المكونات المشابهة والاختلافات</string>
+    <string name="kb_detail_confidence">الموثوقية: الحقائق المؤكدة مقابل الاحتمالات</string>
+    <string name="kb_detail_sources">المصادر والمراجع القياسية</string>
+    <string name="kb_close">إغلاق</string>
 
     <!-- Calculators -->
     <string name="calc_title">الحاسبات الكهربائية</string>

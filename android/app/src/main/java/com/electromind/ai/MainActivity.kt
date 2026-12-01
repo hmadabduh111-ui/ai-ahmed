@@ -91,6 +91,14 @@ fun ElectroMindRoot(vm: ElectroMindViewModel = viewModel()) {
         }
     }
 
+    val packPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            vm.importKnowledgePackFromUri(uri)
+        }
+    }
+
     val navigateTo: (String) -> Unit = { target ->
         navController.navigate(target) {
             popUpTo(navController.graph.findStartDestination().id) {
@@ -175,6 +183,9 @@ fun ElectroMindRoot(vm: ElectroMindViewModel = viewModel()) {
                                 vm.startNewChat()
                                 navigateTo(ScreenRoute.Chat.route)
                                 vm.sendChatMessage(prompt)
+                            },
+                            onPickKnowledgePack = {
+                                packPickerLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             }
                         )
                     }
@@ -195,6 +206,9 @@ fun ElectroMindRoot(vm: ElectroMindViewModel = viewModel()) {
                             vm = vm,
                             onBack = { navController.popBackStack() },
                             onPickModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                            onPickKnowledgePack = {
+                                packPickerLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            },
                             onOpenAbout = { navigateTo(ScreenRoute.About.route) }
                         )
                     }

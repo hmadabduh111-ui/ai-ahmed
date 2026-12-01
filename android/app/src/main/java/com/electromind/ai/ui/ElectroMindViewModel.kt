@@ -2,6 +2,7 @@ package com.electromind.ai.ui
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.electromind.ai.ElectroMindApp
@@ -9,7 +10,10 @@ import com.electromind.ai.data.AppSettings
 import com.electromind.ai.data.ChatMessage
 import com.electromind.ai.data.ChatSession
 import com.electromind.ai.data.KbCategory
+import com.electromind.ai.data.KbSection
 import com.electromind.ai.data.KnowledgeArticle
+import com.electromind.ai.data.LibraryFilterMode
+import com.electromind.ai.domain.RagEngine
 import com.electromind.ai.domain.SafetyGuard
 import com.electromind.ai.llm.DeviceMemorySnapshot
 import com.electromind.ai.llm.GgufValidator
@@ -21,6 +25,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+data class PackImportBanner(
+    val isSuccess: Boolean,
+    val messageEn: String,
+    val messageAr: String
+)
 
 class ElectroMindViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -53,11 +63,29 @@ class ElectroMindViewModel(application: Application) : AndroidViewModel(applicat
     private val _kbQuery = MutableStateFlow("")
     val kbQuery: StateFlow<String> = _kbQuery.asStateFlow()
 
+    private val _kbSection = MutableStateFlow<KbSection?>(null)
+    val kbSection: StateFlow<KbSection?> = _kbSection.asStateFlow()
+
     private val _kbCategory = MutableStateFlow<KbCategory?>(null)
     val kbCategory: StateFlow<KbCategory?> = _kbCategory.asStateFlow()
 
+    private val _kbFilterMode = MutableStateFlow(LibraryFilterMode.ALL)
+    val kbFilterMode: StateFlow<LibraryFilterMode> = _kbFilterMode.asStateFlow()
+
     private val _kbArticles = MutableStateFlow<List<KnowledgeArticle>>(emptyList())
     val kbArticles: StateFlow<List<KnowledgeArticle>> = _kbArticles.asStateFlow()
+
+    private val _kbFavoriteSlugs = MutableStateFlow<Set<String>>(emptySet())
+    val kbFavoriteSlugs: StateFlow<Set<String>> = _kbFavoriteSlugs.asStateFlow()
+
+    private val _kbTotalCount = MutableStateFlow(0)
+    val kbTotalCount: StateFlow<Int> = _kbTotalCount.asStateFlow()
+
+    private val _ftsMode = MutableStateFlow("fts5")
+    val ftsMode: StateFlow<String> = _ftsMode.asStateFlow()
+
+    private val _packImportBanner = MutableStateFlow<PackImportBanner?>(null)
+    val packImportBanner: StateFlow<PackImportBanner?> = _packImportBanner.asStateFlow()
 
     private val _deviceSnapshot = MutableStateFlow(
         GgufValidator.inspectDeviceMemoryAndThermal(application)
@@ -67,6 +95,12 @@ class ElectroMindViewModel(application: Application) : AndroidViewModel(applicat
     private var generationJob: Job? = null
 
     init {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.ensurePackSeeded()
+            _ftsMode.value = db.ftsMode
+            _kbTotalCount.value = db.getArticleCount()
+            _kbFavoriteSlugs.value = db.getFavoriteSlugs()
+        }
         refreshSessions()
         refreshKnowledgeBase()
         tryAutoLoadStoredModel()
@@ -108,6 +142,60 @@ class ElectroMindViewModel(application: Application) : AndroidViewModel(applicat
             llmManager.deleteStoredModel()
             refreshDeviceSnapshot()
         }
+    }
+
+    fun importKnowledgePackFromUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val fileName = resolveFileName(uri) ?: "knowledge_pack.json"
+                if (!fileName.endsWith(".json", ignoreCase = true)) {
+                    _packImportBanner.value = PackImportBanner(
+                        isSuccess = false,
+                        messageEn = "Please select a valid .json knowledge pack file.",
+                        messageAr = "يرجى اختيار ملف حزمة معرفة بصيغة .json صالحة."
+                    )
+                    return@launch
+                }
+
+                val rawJson = app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                    it.readText()
+                } ?: throw IllegalStateException("Cannot read selected JSON file.")
+
+                val res = db.importKnowledgePackFromJson(rawJson, fileName)
+                res.onSuccess { count ->
+                    _kbTotalCount.value = db.getArticleCount()
+                    refreshKnowledgeBase()
+                    _packImportBanner.value = PackImportBanner(
+                        isSuccess = true,
+                        messageEn = "Imported $count topics from $fileName successfully.",
+                        messageAr = "تم استيراد $count موضوع من الملف $fileName بنجاح."
+                    )
+                }.onFailure { err ->
+                    _packImportBanner.value = PackImportBanner(
+                        isSuccess = false,
+                        messageEn = "Pack import failed: ${err.message ?: "Invalid schema"}",
+                        messageAr = "فشل استيراد الحزمة: ${err.message ?: "تنسيق غير صالح"}"
+                    )
+                }
+            } catch (t: Throwable) {
+                _packImportBanner.value = PackImportBanner(
+                    isSuccess = false,
+                    messageEn = "Error reading JSON file: ${t.message ?: "Unknown"}",
+                    messageAr = "خطأ أثناء قراءة الملف: ${t.message ?: "غير معروف"}"
+                )
+            }
+        }
+    }
+
+    fun clearPackImportBanner() {
+        _packImportBanner.value = null
+    }
+
+    private fun resolveFileName(uri: Uri): String? {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) return c.getString(0)
+        }
+        return uri.lastPathSegment
     }
 
     fun startNewChat() {
@@ -153,14 +241,82 @@ class ElectroMindViewModel(application: Application) : AndroidViewModel(applicat
         refreshKnowledgeBase()
     }
 
+    fun selectKbSection(section: KbSection?) {
+        _kbSection.value = section
+        val currentCat = _kbCategory.value
+        if (section != null && currentCat != null && currentCat.section != section) {
+            _kbCategory.value = null
+        }
+        refreshKnowledgeBase()
+    }
+
     fun selectKbCategory(category: KbCategory?) {
         _kbCategory.value = category
         refreshKnowledgeBase()
     }
 
+    fun selectKbFilterMode(mode: LibraryFilterMode) {
+        _kbFilterMode.value = mode
+        refreshKnowledgeBase()
+    }
+
+    fun toggleFavorite(slug: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.toggleFavorite(slug)
+            _kbFavoriteSlugs.value = db.getFavoriteSlugs()
+            if (_kbFilterMode.value == LibraryFilterMode.FAVORITES) {
+                refreshKnowledgeBase()
+            }
+        }
+    }
+
+    fun recordArticleView(slug: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.recordRecentView(slug)
+            if (_kbFilterMode.value == LibraryFilterMode.RECENT) {
+                refreshKnowledgeBase()
+            }
+        }
+    }
+
     private fun refreshKnowledgeBase() {
         viewModelScope.launch(Dispatchers.IO) {
-            _kbArticles.value = db.searchKnowledgeBase(_kbQuery.value, _kbCategory.value, limit = 50)
+            val query = _kbQuery.value
+            val section = _kbSection.value
+            val category = _kbCategory.value
+            val mode = _kbFilterMode.value
+
+            val results = db.searchKnowledgeBase(
+                query = query,
+                section = section,
+                category = category,
+                filterMode = mode,
+                limit = 100
+            )
+
+            // If user typed an Arabic/abbreviation query and SQL FTS/LIKE missed normalized variants,
+            // fall back to RagEngine semantic ranking within the active filters
+            val finalResults = if (query.isNotBlank() && results.isEmpty()) {
+                val pool = db.searchKnowledgeBase(
+                    query = "",
+                    section = section,
+                    category = category,
+                    filterMode = mode,
+                    limit = 350
+                )
+                RagEngine.retrieveRelevantArticles(
+                    query = query,
+                    candidates = pool,
+                    maxResults = 30,
+                    minScoreThreshold = 3.5
+                ).map { it.article }
+            } else {
+                results
+            }
+
+            _kbArticles.value = finalResults
+            _kbTotalCount.value = db.getArticleCount()
+            _ftsMode.value = db.ftsMode
         }
     }
 
@@ -197,7 +353,13 @@ class ElectroMindViewModel(application: Application) : AndroidViewModel(applicat
             val assessment = SafetyGuard.assess(text)
             val kbMatches = withContext(Dispatchers.IO) {
                 if (cfg.useKnowledgeBaseGrounding) {
-                    db.searchKnowledgeBase(text, null, limit = 3)
+                    val candidates = db.getAllArticlesForRag(limit = 350)
+                    RagEngine.retrieveRelevantArticles(
+                        query = text,
+                        candidates = candidates,
+                        maxResults = 3,
+                        minScoreThreshold = 6.0
+                    ).map { it.article }
                 } else emptyList()
             }
             val refTitles = kbMatches.map { if (isArabic) it.titleAr else it.titleEn }

@@ -77,12 +77,13 @@ object SafetyGuard {
             """
             You are ElectroMind AI, an offline educational electronics and electrical diagnostics assistant.
             STRICT RULES:
-            1. Never fabricate multimeter readings, measurements, or test results.
+            1. Never fabricate multimeter readings, measurements, part numbers, or test results.
             2. Never claim that you physically inspected or tested the user's device.
             3. Explicitly separate CONFIRMED FACTS from DIAGNOSTIC PROBABILITIES / HYPOTHESES.
             4. If key measurements or component details are missing, politely ask the user for them.
             5. NEVER give step-by-step instructions to work on live mains AC (110V-400V), breaker panels, or high-voltage capacitors; warn the user to hire a qualified technician.
-            6. Answer clearly and concisely in the user's language (${if (isArabicUi) "Arabic or matching user language" else "English or matching user language"}).
+            6. Use ONLY relevant references provided below; do not invent citations.
+            7. Answer clearly and concisely in the user's language (${if (isArabicUi) "Arabic or matching user language" else "English or matching user language"}).
             """.trimIndent()
         )
 
@@ -90,15 +91,10 @@ object SafetyGuard {
             sb.append("\n\nCRITICAL SAFETY OVERRIDE: The user mentioned high voltage or mains electricity. Refuse any unsafe live-work instructions and advise hiring a certified electrician.")
         }
 
-        if (kbArticles.isNotEmpty()) {
-            sb.append("\n\nLOCAL KNOWLEDGE BASE REFERENCES (use as verified technical grounding):\n")
-            kbArticles.take(3).forEachIndexed { idx, article ->
-                sb.append("[Ref ${idx + 1}] ${article.titleEn} / ${article.titleAr}\n")
-                sb.append("${article.summaryEn}\n")
-                if (article.diagnosticsEn.isNotBlank()) {
-                    sb.append("Diagnostics: ${article.diagnosticsEn}\n")
-                }
-            }
+        val ragContext = RagEngine.formatArticlesForPrompt(kbArticles, isArabicUi)
+        if (ragContext.isNotBlank()) {
+            sb.append("\n\nVERIFIED LOCAL ENCYCLOPEDIA CONTEXT:\n")
+            sb.append(ragContext)
         }
         sb.append("<|im_end|>\n")
 

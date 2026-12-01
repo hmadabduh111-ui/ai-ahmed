@@ -45,10 +45,28 @@
 
     <!-- Knowledge Base -->
     <string name="kb_title">Electronics Encyclopedia</string>
-    <string name="kb_search_hint">Search components, faults, ICs, measurements…</string>
+    <string name="kb_search_hint">Search name, code (MOSFET, ESR), or fault…</string>
     <string name="kb_all_categories">All</string>
     <string name="kb_ask_ai">Ask AI about this topic</string>
     <string name="kb_no_results">No matching topics found in the local database.</string>
+    <string name="kb_stats_badge">%1$d Topics • %2$s</string>
+    <string name="kb_import_pack">Import .json Pack</string>
+    <string name="kb_pack_section_title">Expand Local Encyclopedia</string>
+    <string name="kb_pack_section_desc">Encyclopedia articles live in modular local JSON packs. Import additional .json knowledge packs directly from storage 100% offline.</string>
+    <string name="kb_detail_symbol">Schematic Symbol &amp; Local Diagram</string>
+    <string name="kb_detail_function">Primary Function</string>
+    <string name="kb_detail_principle">Operating Principle</string>
+    <string name="kb_detail_types">Types &amp; Variants</string>
+    <string name="kb_detail_pins">Pins &amp; Connections</string>
+    <string name="kb_detail_specs">Key Specifications</string>
+    <string name="kb_detail_uses">Common Applications</string>
+    <string name="kb_detail_faults">Common Faults</string>
+    <string name="kb_detail_testing">Safe Inspection &amp; Testing</string>
+    <string name="kb_detail_examples">Practical Examples</string>
+    <string name="kb_detail_similar">Similar Components &amp; Differences</string>
+    <string name="kb_detail_confidence">Accuracy: Confirmed Facts vs Probabilities</string>
+    <string name="kb_detail_sources">Reliable Engineering Sources</string>
+    <string name="kb_close">Close</string>
 
     <!-- Calculators -->
     <string name="calc_title">Electrical Calculators</string>

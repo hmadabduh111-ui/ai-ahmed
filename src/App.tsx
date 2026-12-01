@@ -27,11 +27,18 @@ const PROJECT_MODULES = [
     descEn: 'Runs GGUF models locally via mmap with UTF-8 Arabic-safe token streaming and immediate generation cancellation.',
   },
   {
-    path: 'android/app/src/main/java/com/electromind/ai/data/ElectroMindDatabase.kt',
-    titleAr: 'قاعدة المعرفة المحلية SQLite FTS5',
-    titleEn: 'SQLite FTS5 Knowledge Base & Chat History',
-    descAr: 'موسوعة إلكترونيات ثنائية اللغة قابلة للتوسيع مع بحث نصي كامل FTS5 (وتوافق تلقائي مع FTS4) وحفظ المحادثات محلياً.',
-    descEn: 'Extensible bilingual electronics encyclopedia with FTS5 full-text search (automatic FTS4 fallback) and local session storage.',
+    path: 'android/app/src/main/assets/knowledge_packs/*.json',
+    titleAr: 'موسوعة الإلكترونيات الشاملة (6 حزم JSON منفصلة)',
+    titleEn: 'Modular Electronics Encyclopedia (6 Offline JSON Packs)',
+    descAr: '26 مرجعاً موسوعياً مفصلاً (مكونات، دوائر، أجهزة، قياسات، أعطال، قوانين) بـ 13 محوراً ورسوم رموز متجهة، مع دعم استيراد حزم .json إضافية دون إنترنت.',
+    descEn: '26 structured 13-point references (components, circuits, devices, measurements, faults, laws) with local Canvas schematic symbols and custom .json pack import.',
+  },
+  {
+    path: 'android/app/src/main/java/com/electromind/ai/data/ElectroMindDatabase.kt & RagEngine.kt',
+    titleAr: 'قاعدة SQLite FTS5 ومحرك البحث الدلالي المحلي (RAG)',
+    titleEn: 'SQLite FTS5 & Strict Offline RagEngine',
+    descAr: 'فهرسة FTS5 (وتوافق FTS4) مع المفضلة والمتصفح حديثاً، وتطبيع عربي/تقني (MOSFET/ESR/IC) لربط Qwen2.5 بالمراجع الدقيقة فقط دون مراجع وهمية.',
+    descEn: 'FTS5 (with FTS4 fallback), favorites & recent history, plus Arabic/technical normalization connecting Qwen2.5 strictly to relevant references only.',
   },
   {
     path: 'android/app/src/main/java/com/electromind/ai/domain/ElectricalCalculator.kt',
@@ -51,8 +58,8 @@ const PROJECT_MODULES = [
     path: 'android/app/src/main/java/com/electromind/ai/ui/screens/*',
     titleAr: '7 شاشات Jetpack Compose داكنة (RTL/LTR)',
     titleEn: '7 Dark Blue-Violet Jetpack Compose Screens',
-    descAr: 'الرئيسية، المحادثة، مكتبة الإلكترونيات، الحاسبات، سجل المحادثات، الإعدادات (مع مراقبة الذاكرة والحرارة لهاتف LT S40)، وحول التطبيق.',
-    descEn: 'Home, AI Chat, Library, Calculators, History, Settings (with RAM/thermal guard for LT S40), and About.',
+    descAr: 'الرئيسية، المحادثة، موسوعة الإلكترونيات (مع رموز متجهة ومفضلة)، الحاسبات، سجل المحادثات، الإعدادات، وحول التطبيق.',
+    descEn: 'Home, AI Chat, Electronics Encyclopedia (with vector symbols & favorites), Calculators, History, Settings, and About.',
   },
 ];
 

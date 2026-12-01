@@ -2,55 +2,15 @@ package com.electromind.ai.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 
-enum class KbCategory(val key: String, val labelEn: String, val labelAr: String) {
-    PASSIVE("passive", "Passives (R/C/L)", "المقاومات والمكثفات والملفات"),
-    SEMICONDUCTORS("semiconductors", "Diodes & Transistors", "الدايودات والترانزستورات"),
-    ICS("ics", "Integrated Circuits (IC)", "الدوائر المتكاملة IC"),
-    POWER_BATTERY("power_battery", "Batteries & Charging", "البطاريات ودوائر الشحن"),
-    FUNDAMENTALS("fundamentals", "Electrical Basics", "أساسيات الكهرباء"),
-    FAULTS("faults", "Common Device Faults", "الأعطال الشائعة"),
-    MEASUREMENTS("measurements", "Measurement Interpretation", "فهم نتائج القياسات")
-}
-
-data class KnowledgeArticle(
-    val id: Long = 0L,
-    val slug: String,
-    val category: KbCategory,
-    val titleEn: String,
-    val titleAr: String,
-    val summaryEn: String,
-    val summaryAr: String,
-    val detailsEn: String,
-    val detailsAr: String,
-    val diagnosticsEn: String,
-    val diagnosticsAr: String,
-    val keywords: String
-)
-
-data class ChatSession(
-    val id: Long,
-    val title: String,
-    val createdAt: Long,
-    val updatedAt: Long,
-    val messageCount: Int = 0
-)
-
-data class ChatMessage(
-    val id: Long = 0L,
-    val sessionId: Long,
-    val role: String, // "user" or "assistant"
-    val content: String,
-    val references: List<String> = emptyList(),
-    val isSafetyWarning: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
 class ElectroMindDatabase(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+
+    private val appContext: Context = context.applicationContext
 
     var ftsMode: String = "fts5"
         private set
@@ -61,9 +21,28 @@ class ElectroMindDatabase(context: Context) :
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        createChatTables(db)
+        createKnowledgeTables(db)
+        seedFromAssetPacks(db)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            // Preserve user chat sessions & chat messages across encyclopedia upgrade
+            db.execSQL("DROP TRIGGER IF EXISTS kb_ai")
+            db.execSQL("DROP TRIGGER IF EXISTS kb_ad")
+            db.execSQL("DROP TRIGGER IF EXISTS kb_au")
+            db.execSQL("DROP TABLE IF EXISTS kb_fts")
+            db.execSQL("DROP TABLE IF EXISTS kb_articles")
+            createKnowledgeTables(db)
+            seedFromAssetPacks(db)
+        }
+    }
+
+    private fun createChatTables(db: SQLiteDatabase) {
         db.execSQL(
             """
-            CREATE TABLE chat_sessions (
+            CREATE TABLE IF NOT EXISTS chat_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
@@ -74,7 +53,7 @@ class ElectroMindDatabase(context: Context) :
 
         db.execSQL(
             """
-            CREATE TABLE chat_messages (
+            CREATE TABLE IF NOT EXISTS chat_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 session_id INTEGER NOT NULL,
                 role TEXT NOT NULL,
@@ -86,28 +65,68 @@ class ElectroMindDatabase(context: Context) :
             )
             """.trimIndent()
         )
+    }
 
+    private fun createKnowledgeTables(db: SQLiteDatabase) {
         db.execSQL(
             """
-            CREATE TABLE kb_articles (
+            CREATE TABLE IF NOT EXISTS kb_articles (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 slug TEXT UNIQUE NOT NULL,
+                section TEXT NOT NULL,
                 category TEXT NOT NULL,
                 title_en TEXT NOT NULL,
                 title_ar TEXT NOT NULL,
+                symbol_text TEXT NOT NULL DEFAULT '',
+                illustration_key TEXT NOT NULL DEFAULT 'ic',
+                aliases TEXT NOT NULL DEFAULT '',
                 summary_en TEXT NOT NULL,
                 summary_ar TEXT NOT NULL,
-                details_en TEXT NOT NULL,
-                details_ar TEXT NOT NULL,
-                diagnostics_en TEXT NOT NULL,
-                diagnostics_ar TEXT NOT NULL,
-                keywords TEXT NOT NULL
+                principle_en TEXT NOT NULL DEFAULT '',
+                principle_ar TEXT NOT NULL DEFAULT '',
+                types_en TEXT NOT NULL DEFAULT '',
+                types_ar TEXT NOT NULL DEFAULT '',
+                pins_en TEXT NOT NULL DEFAULT '',
+                pins_ar TEXT NOT NULL DEFAULT '',
+                specs_en TEXT NOT NULL DEFAULT '',
+                specs_ar TEXT NOT NULL DEFAULT '',
+                uses_en TEXT NOT NULL DEFAULT '',
+                uses_ar TEXT NOT NULL DEFAULT '',
+                faults_en TEXT NOT NULL DEFAULT '',
+                faults_ar TEXT NOT NULL DEFAULT '',
+                testing_en TEXT NOT NULL DEFAULT '',
+                testing_ar TEXT NOT NULL DEFAULT '',
+                examples_en TEXT NOT NULL DEFAULT '',
+                examples_ar TEXT NOT NULL DEFAULT '',
+                similar_en TEXT NOT NULL DEFAULT '',
+                similar_ar TEXT NOT NULL DEFAULT '',
+                sources TEXT NOT NULL DEFAULT '',
+                confidence_note_en TEXT NOT NULL DEFAULT '',
+                confidence_note_ar TEXT NOT NULL DEFAULT '',
+                is_custom_imported INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS kb_favorites (
+                slug TEXT PRIMARY KEY,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS kb_recent (
+                slug TEXT PRIMARY KEY,
+                viewed_at INTEGER NOT NULL
             )
             """.trimIndent()
         )
 
         createFtsTable(db)
-        seedArticles(db, KnowledgeSeedData.articles)
     }
 
     private fun createFtsTable(db: SQLiteDatabase) {
@@ -115,8 +134,15 @@ class ElectroMindDatabase(context: Context) :
             db.execSQL(
                 """
                 CREATE VIRTUAL TABLE kb_fts USING fts5(
-                    title_en, title_ar, summary_en, summary_ar,
-                    details_en, details_ar, diagnostics_en, diagnostics_ar, keywords,
+                    title_en, title_ar, aliases,
+                    summary_en, summary_ar,
+                    principle_en, principle_ar,
+                    types_en, types_ar,
+                    pins_en, pins_ar,
+                    specs_en, specs_ar,
+                    uses_en, uses_ar,
+                    faults_en, faults_ar,
+                    testing_en, testing_ar,
                     content='kb_articles',
                     content_rowid='id'
                 )
@@ -125,16 +151,40 @@ class ElectroMindDatabase(context: Context) :
             db.execSQL(
                 """
                 CREATE TRIGGER kb_ai AFTER INSERT ON kb_articles BEGIN
-                    INSERT INTO kb_fts(rowid, title_en, title_ar, summary_en, summary_ar, details_en, details_ar, diagnostics_en, diagnostics_ar, keywords)
-                    VALUES (new.id, new.title_en, new.title_ar, new.summary_en, new.summary_ar, new.details_en, new.details_ar, new.diagnostics_en, new.diagnostics_ar, new.keywords);
+                    INSERT INTO kb_fts(
+                        rowid, title_en, title_ar, aliases,
+                        summary_en, summary_ar, principle_en, principle_ar,
+                        types_en, types_ar, pins_en, pins_ar,
+                        specs_en, specs_ar, uses_en, uses_ar,
+                        faults_en, faults_ar, testing_en, testing_ar
+                    )
+                    VALUES (
+                        new.id, new.title_en, new.title_ar, new.aliases,
+                        new.summary_en, new.summary_ar, new.principle_en, new.principle_ar,
+                        new.types_en, new.types_ar, new.pins_en, new.pins_ar,
+                        new.specs_en, new.specs_ar, new.uses_en, new.uses_ar,
+                        new.faults_en, new.faults_ar, new.testing_en, new.testing_ar
+                    );
                 END
                 """.trimIndent()
             )
             db.execSQL(
                 """
                 CREATE TRIGGER kb_ad AFTER DELETE ON kb_articles BEGIN
-                    INSERT INTO kb_fts(kb_fts, rowid, title_en, title_ar, summary_en, summary_ar, details_en, details_ar, diagnostics_en, diagnostics_ar, keywords)
-                    VALUES ('delete', old.id, old.title_en, old.title_ar, old.summary_en, old.summary_ar, old.details_en, old.details_ar, old.diagnostics_en, old.diagnostics_ar, old.keywords);
+                    INSERT INTO kb_fts(
+                        kb_fts, rowid, title_en, title_ar, aliases,
+                        summary_en, summary_ar, principle_en, principle_ar,
+                        types_en, types_ar, pins_en, pins_ar,
+                        specs_en, specs_ar, uses_en, uses_ar,
+                        faults_en, faults_ar, testing_en, testing_ar
+                    )
+                    VALUES (
+                        'delete', old.id, old.title_en, old.title_ar, old.aliases,
+                        old.summary_en, old.summary_ar, old.principle_en, old.principle_ar,
+                        old.types_en, old.types_ar, old.pins_en, old.pins_ar,
+                        old.specs_en, old.specs_ar, old.uses_en, old.uses_ar,
+                        old.faults_en, old.faults_ar, old.testing_en, old.testing_ar
+                    );
                 END
                 """.trimIndent()
             )
@@ -144,17 +194,42 @@ class ElectroMindDatabase(context: Context) :
                 db.execSQL(
                     """
                     CREATE VIRTUAL TABLE kb_fts USING fts4(
-                        content='kb_articles',
-                        title_en, title_ar, summary_en, summary_ar,
-                        details_en, details_ar, diagnostics_en, diagnostics_ar, keywords
+                        title_en, title_ar, aliases,
+                        summary_en, summary_ar,
+                        principle_en, principle_ar,
+                        types_en, types_ar,
+                        pins_en, pins_ar,
+                        specs_en, specs_ar,
+                        uses_en, uses_ar,
+                        faults_en, faults_ar,
+                        testing_en, testing_ar
                     )
                     """.trimIndent()
                 )
                 db.execSQL(
                     """
                     CREATE TRIGGER kb_ai AFTER INSERT ON kb_articles BEGIN
-                        INSERT INTO kb_fts(docid, title_en, title_ar, summary_en, summary_ar, details_en, details_ar, diagnostics_en, diagnostics_ar, keywords)
-                        VALUES (new.id, new.title_en, new.title_ar, new.summary_en, new.summary_ar, new.details_en, new.details_ar, new.diagnostics_en, new.diagnostics_ar, new.keywords);
+                        INSERT INTO kb_fts(
+                            docid, title_en, title_ar, aliases,
+                            summary_en, summary_ar, principle_en, principle_ar,
+                            types_en, types_ar, pins_en, pins_ar,
+                            specs_en, specs_ar, uses_en, uses_ar,
+                            faults_en, faults_ar, testing_en, testing_ar
+                        )
+                        VALUES (
+                            new.id, new.title_en, new.title_ar, new.aliases,
+                            new.summary_en, new.summary_ar, new.principle_en, new.principle_ar,
+                            new.types_en, new.types_ar, new.pins_en, new.pins_ar,
+                            new.specs_en, new.specs_ar, new.uses_en, new.uses_ar,
+                            new.faults_en, new.faults_ar, new.testing_en, new.testing_ar
+                        );
+                    END
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TRIGGER kb_ad AFTER DELETE ON kb_articles BEGIN
+                        DELETE FROM kb_fts WHERE docid = old.id;
                     END
                     """.trimIndent()
                 )
@@ -165,30 +240,89 @@ class ElectroMindDatabase(context: Context) :
         }
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS kb_fts")
-        db.execSQL("DROP TABLE IF EXISTS kb_articles")
-        db.execSQL("DROP TABLE IF EXISTS chat_messages")
-        db.execSQL("DROP TABLE IF EXISTS chat_sessions")
-        onCreate(db)
+    private fun seedFromAssetPacks(db: SQLiteDatabase) {
+        val assetFiles = try {
+            appContext.assets.list("knowledge_packs")
+                ?.filter { it.endsWith(".json", ignoreCase = true) }
+                ?.sorted()
+                ?: emptyList()
+        } catch (_: Throwable) {
+            emptyList()
+        }
+
+        val allArticles = mutableListOf<KnowledgeArticle>()
+        assetFiles.forEach { fileName ->
+            val raw = try {
+                appContext.assets.open("knowledge_packs/$fileName").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (_: Throwable) {
+                ""
+            }
+            if (raw.isNotBlank()) {
+                KnowledgeJsonParser.parseJson(raw, defaultPackName = fileName, isCustomImported = false)
+                    .onSuccess { result -> allArticles += result.articles }
+            }
+        }
+
+        if (allArticles.isNotEmpty()) {
+            upsertArticles(db, allArticles)
+        }
     }
 
-    private fun seedArticles(db: SQLiteDatabase, articles: List<KnowledgeArticle>) {
+    fun ensurePackSeeded() {
+        if (getArticleCount() == 0) {
+            seedFromAssetPacks(writableDatabase)
+        }
+    }
+
+    fun importKnowledgePackFromJson(rawJson: String, fileName: String = "custom_pack.json"): Result<Int> {
+        val parsed = KnowledgeJsonParser.parseJson(
+            rawJson = rawJson,
+            defaultPackName = fileName,
+            isCustomImported = true
+        )
+        return parsed.map { result ->
+            upsertArticles(writableDatabase, result.articles)
+            result.articles.size
+        }
+    }
+
+    private fun upsertArticles(db: SQLiteDatabase, articles: List<KnowledgeArticle>) {
         db.beginTransaction()
         try {
             articles.forEach { article ->
                 val cv = ContentValues().apply {
                     put("slug", article.slug)
+                    put("section", article.section.key)
                     put("category", article.category.key)
                     put("title_en", article.titleEn)
                     put("title_ar", article.titleAr)
+                    put("symbol_text", article.symbolText)
+                    put("illustration_key", article.illustrationKey)
+                    put("aliases", article.aliases)
                     put("summary_en", article.summaryEn)
                     put("summary_ar", article.summaryAr)
-                    put("details_en", article.detailsEn)
-                    put("details_ar", article.detailsAr)
-                    put("diagnostics_en", article.diagnosticsEn)
-                    put("diagnostics_ar", article.diagnosticsAr)
-                    put("keywords", article.keywords)
+                    put("principle_en", article.principleEn)
+                    put("principle_ar", article.principleAr)
+                    put("types_en", article.typesEn)
+                    put("types_ar", article.typesAr)
+                    put("pins_en", article.pinsEn)
+                    put("pins_ar", article.pinsAr)
+                    put("specs_en", article.specsEn)
+                    put("specs_ar", article.specsAr)
+                    put("uses_en", article.usesEn)
+                    put("uses_ar", article.usesAr)
+                    put("faults_en", article.faultsEn)
+                    put("faults_ar", article.faultsAr)
+                    put("testing_en", article.testingEn)
+                    put("testing_ar", article.testingAr)
+                    put("examples_en", article.examplesEn)
+                    put("examples_ar", article.examplesAr)
+                    put("similar_en", article.similarEn)
+                    put("similar_ar", article.similarAr)
+                    put("sources", article.sources)
+                    put("confidence_note_en", article.confidenceNoteEn)
+                    put("confidence_note_ar", article.confidenceNoteAr)
+                    put("is_custom_imported", if (article.isCustomImported) 1 else 0)
                 }
                 db.insertWithOnConflict("kb_articles", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
             }
@@ -198,99 +332,265 @@ class ElectroMindDatabase(context: Context) :
         }
     }
 
-    fun searchKnowledgeBase(query: String, category: KbCategory? = null, limit: Int = 30): List<KnowledgeArticle> {
+    fun getArticleCount(): Int {
+        return readableDatabase.rawQuery("SELECT COUNT(*) FROM kb_articles", null).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    fun searchKnowledgeBase(
+        query: String,
+        section: KbSection? = null,
+        category: KbCategory? = null,
+        filterMode: LibraryFilterMode = LibraryFilterMode.ALL,
+        limit: Int = 60
+    ): List<KnowledgeArticle> {
         val db = readableDatabase
         val trimmed = query.trim()
-        if (trimmed.isEmpty()) {
-            return listArticlesByCategory(db, category, limit)
+
+        val baseResults: List<KnowledgeArticle> = if (trimmed.isEmpty()) {
+            listArticlesFiltered(db, section, category, filterMode, limit)
+        } else {
+            val ftsOrLike = searchFtsOrLike(db, trimmed, section, category, limit = 150)
+            applyModeFilter(db, ftsOrLike, filterMode).take(limit)
         }
 
-        // Sanitize user tokens for safe FTS MATCH query
+        return baseResults
+    }
+
+    fun getAllArticlesForRag(limit: Int = 300): List<KnowledgeArticle> {
+        return readableDatabase.rawQuery(
+            "SELECT * FROM kb_articles ORDER BY id ASC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use { readArticlesFromCursor(it) }
+    }
+
+    private fun searchFtsOrLike(
+        db: SQLiteDatabase,
+        trimmed: String,
+        section: KbSection?,
+        category: KbCategory?,
+        limit: Int
+    ): List<KnowledgeArticle> {
         val ftsTokens = trimmed
             .replace(Regex("""[^\p{L}\p{N}\s]"""), " ")
             .split(Regex("""\s+"""))
             .filter { it.length >= 2 }
-            .take(6)
+            .take(8)
 
-        if (ftsTokens.isNotEmpty()) {
+        if (ftsTokens.isNotEmpty() && ftsMode != "like") {
             val matchQuery = ftsTokens.joinToString(" OR ") { "$it*" }
+            val joinCol = if (ftsMode == "fts5") "f.rowid" else "f.docid"
+            val whereClauses = mutableListOf("kb_fts MATCH ?")
+            val args = mutableListOf(matchQuery)
+            if (section != null) {
+                whereClauses += "a.section = ?"
+                args += section.key
+            }
+            if (category != null) {
+                whereClauses += "a.category = ?"
+                args += category.key
+            }
+            args += limit.toString()
+
+            val sql = """
+                SELECT a.* FROM kb_articles a
+                JOIN kb_fts f ON a.id = $joinCol
+                WHERE ${whereClauses.joinToString(" AND ")}
+                LIMIT ?
+            """.trimIndent()
+
             try {
-                val sql = if (category != null) {
-                    """
-                    SELECT a.* FROM kb_articles a
-                    JOIN kb_fts f ON a.id = f.rowid
-                    WHERE kb_fts MATCH ? AND a.category = ?
-                    LIMIT ?
-                    """.trimIndent()
-                } else {
-                    """
-                    SELECT a.* FROM kb_articles a
-                    JOIN kb_fts f ON a.id = f.rowid
-                    WHERE kb_fts MATCH ?
-                    LIMIT ?
-                    """.trimIndent()
-                }
-                val args = if (category != null) {
-                    arrayOf(matchQuery, category.key, limit.toString())
-                } else {
-                    arrayOf(matchQuery, limit.toString())
-                }
-                val ftsResults = db.rawQuery(sql, args).use { cursor ->
-                    readArticlesFromCursor(cursor)
-                }
+                val ftsResults = db.rawQuery(sql, args.toTypedArray()).use { readArticlesFromCursor(it) }
                 if (ftsResults.isNotEmpty()) {
                     return ftsResults
                 }
             } catch (_: SQLiteException) {
-                // Fall back to LIKE query below
+                // Fall back to LIKE below
             }
         }
 
-        // Fallback LIKE search (also supports single characters or symbols like 5V / IC)
         val like = "%$trimmed%"
-        val sql = buildString {
-            append("SELECT * FROM kb_articles WHERE (title_en LIKE ? OR title_ar LIKE ? OR summary_en LIKE ? OR summary_ar LIKE ? OR details_en LIKE ? OR details_ar LIKE ? OR keywords LIKE ?)")
-            if (category != null) append(" AND category = ?")
-            append(" LIMIT ?")
+        val likeWhere = """
+            (title_en LIKE ? OR title_ar LIKE ? OR aliases LIKE ? OR
+             summary_en LIKE ? OR summary_ar LIKE ? OR
+             principle_en LIKE ? OR principle_ar LIKE ? OR
+             faults_en LIKE ? OR faults_ar LIKE ? OR
+             testing_en LIKE ? OR testing_ar LIKE ?)
+        """.trimIndent()
+
+        val clauses = mutableListOf(likeWhere)
+        val args = mutableListOf(like, like, like, like, like, like, like, like, like, like, like)
+        if (section != null) {
+            clauses += "section = ?"
+            args += section.key
         }
-        val args = if (category != null) {
-            arrayOf(like, like, like, like, like, like, like, category.key, limit.toString())
-        } else {
-            arrayOf(like, like, like, like, like, like, like, limit.toString())
+        if (category != null) {
+            clauses += "category = ?"
+            args += category.key
         }
-        return db.rawQuery(sql, args).use { cursor ->
-            readArticlesFromCursor(cursor)
+        args += limit.toString()
+
+        val sql = "SELECT * FROM kb_articles WHERE ${clauses.joinToString(" AND ")} ORDER BY id ASC LIMIT ?"
+        return db.rawQuery(sql, args.toTypedArray()).use { readArticlesFromCursor(it) }
+    }
+
+    private fun listArticlesFiltered(
+        db: SQLiteDatabase,
+        section: KbSection?,
+        category: KbCategory?,
+        filterMode: LibraryFilterMode,
+        limit: Int
+    ): List<KnowledgeArticle> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+
+        if (section != null) {
+            clauses += "a.section = ?"
+            args += section.key
+        }
+        if (category != null) {
+            clauses += "a.category = ?"
+            args += category.key
+        }
+
+        val sql = when (filterMode) {
+            LibraryFilterMode.ALL -> {
+                val where = if (clauses.isEmpty()) "" else "WHERE ${clauses.joinToString(" AND ")}"
+                "SELECT a.* FROM kb_articles a $where ORDER BY a.id ASC LIMIT ?"
+            }
+            LibraryFilterMode.FAVORITES -> {
+                val where = if (clauses.isEmpty()) "" else "WHERE ${clauses.joinToString(" AND ")}"
+                """
+                SELECT a.* FROM kb_articles a
+                INNER JOIN kb_favorites fav ON a.slug = fav.slug
+                $where
+                ORDER BY fav.created_at DESC
+                LIMIT ?
+                """.trimIndent()
+            }
+            LibraryFilterMode.RECENT -> {
+                val where = if (clauses.isEmpty()) "" else "WHERE ${clauses.joinToString(" AND ")}"
+                """
+                SELECT a.* FROM kb_articles a
+                INNER JOIN kb_recent rec ON a.slug = rec.slug
+                $where
+                ORDER BY rec.viewed_at DESC
+                LIMIT ?
+                """.trimIndent()
+            }
+        }
+
+        args += limit.toString()
+        return db.rawQuery(sql, args.toTypedArray()).use { readArticlesFromCursor(it) }
+    }
+
+    private fun applyModeFilter(
+        db: SQLiteDatabase,
+        articles: List<KnowledgeArticle>,
+        filterMode: LibraryFilterMode
+    ): List<KnowledgeArticle> {
+        return when (filterMode) {
+            LibraryFilterMode.ALL -> articles
+            LibraryFilterMode.FAVORITES -> {
+                val favs = getFavoriteSlugsInternal(db)
+                articles.filter { it.slug in favs }
+            }
+            LibraryFilterMode.RECENT -> {
+                val recents = getRecentSlugsInternal(db, 100).toSet()
+                articles.filter { it.slug in recents }
+            }
         }
     }
 
-    private fun listArticlesByCategory(db: SQLiteDatabase, category: KbCategory?, limit: Int): List<KnowledgeArticle> {
-        val sql = if (category != null) {
-            "SELECT * FROM kb_articles WHERE category = ? ORDER BY id ASC LIMIT ?"
-        } else {
-            "SELECT * FROM kb_articles ORDER BY id ASC LIMIT ?"
+    fun toggleFavorite(slug: String): Boolean {
+        val db = writableDatabase
+        val exists = db.rawQuery("SELECT 1 FROM kb_favorites WHERE slug = ?", arrayOf(slug)).use {
+            it.moveToFirst()
         }
-        val args = if (category != null) arrayOf(category.key, limit.toString()) else arrayOf(limit.toString())
-        return db.rawQuery(sql, args).use { readArticlesFromCursor(it) }
+        return if (exists) {
+            db.delete("kb_favorites", "slug = ?", arrayOf(slug))
+            false
+        } else {
+            val cv = ContentValues().apply {
+                put("slug", slug)
+                put("created_at", System.currentTimeMillis())
+            }
+            db.insertWithOnConflict("kb_favorites", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            true
+        }
     }
 
-    private fun readArticlesFromCursor(cursor: android.database.Cursor): List<KnowledgeArticle> {
+    fun getFavoriteSlugs(): Set<String> = getFavoriteSlugsInternal(readableDatabase)
+
+    private fun getFavoriteSlugsInternal(db: SQLiteDatabase): Set<String> {
+        val set = linkedSetOf<String>()
+        db.rawQuery("SELECT slug FROM kb_favorites ORDER BY created_at DESC", null).use { c ->
+            while (c.moveToNext()) set += c.getString(0)
+        }
+        return set
+    }
+
+    fun recordRecentView(slug: String) {
+        val cv = ContentValues().apply {
+            put("slug", slug)
+            put("viewed_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("kb_recent", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun getRecentSlugs(limit: Int = 30): List<String> = getRecentSlugsInternal(readableDatabase, limit)
+
+    private fun getRecentSlugsInternal(db: SQLiteDatabase, limit: Int): List<String> {
+        val list = mutableListOf<String>()
+        db.rawQuery(
+            "SELECT slug FROM kb_recent ORDER BY viewed_at DESC LIMIT ?",
+            arrayOf(limit.toString())
+        ).use { c ->
+            while (c.moveToNext()) list += c.getString(0)
+        }
+        return list
+    }
+
+    private fun readArticlesFromCursor(cursor: Cursor): List<KnowledgeArticle> {
         val list = mutableListOf<KnowledgeArticle>()
         while (cursor.moveToNext()) {
+            val sectionKey = cursor.getString(cursor.getColumnIndexOrThrow("section"))
             val catKey = cursor.getString(cursor.getColumnIndexOrThrow("category"))
-            val cat = KbCategory.entries.firstOrNull { it.key == catKey } ?: KbCategory.FUNDAMENTALS
             list += KnowledgeArticle(
                 id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
                 slug = cursor.getString(cursor.getColumnIndexOrThrow("slug")),
-                category = cat,
+                section = KbSection.fromKey(sectionKey),
+                category = KbCategory.fromKey(catKey),
                 titleEn = cursor.getString(cursor.getColumnIndexOrThrow("title_en")),
                 titleAr = cursor.getString(cursor.getColumnIndexOrThrow("title_ar")),
+                symbolText = cursor.getString(cursor.getColumnIndexOrThrow("symbol_text")),
+                illustrationKey = cursor.getString(cursor.getColumnIndexOrThrow("illustration_key")),
+                aliases = cursor.getString(cursor.getColumnIndexOrThrow("aliases")),
                 summaryEn = cursor.getString(cursor.getColumnIndexOrThrow("summary_en")),
                 summaryAr = cursor.getString(cursor.getColumnIndexOrThrow("summary_ar")),
-                detailsEn = cursor.getString(cursor.getColumnIndexOrThrow("details_en")),
-                detailsAr = cursor.getString(cursor.getColumnIndexOrThrow("details_ar")),
-                diagnosticsEn = cursor.getString(cursor.getColumnIndexOrThrow("diagnostics_en")),
-                diagnosticsAr = cursor.getString(cursor.getColumnIndexOrThrow("diagnostics_ar")),
-                keywords = cursor.getString(cursor.getColumnIndexOrThrow("keywords"))
+                principleEn = cursor.getString(cursor.getColumnIndexOrThrow("principle_en")),
+                principleAr = cursor.getString(cursor.getColumnIndexOrThrow("principle_ar")),
+                typesEn = cursor.getString(cursor.getColumnIndexOrThrow("types_en")),
+                typesAr = cursor.getString(cursor.getColumnIndexOrThrow("types_ar")),
+                pinsEn = cursor.getString(cursor.getColumnIndexOrThrow("pins_en")),
+                pinsAr = cursor.getString(cursor.getColumnIndexOrThrow("pins_ar")),
+                specsEn = cursor.getString(cursor.getColumnIndexOrThrow("specs_en")),
+                specsAr = cursor.getString(cursor.getColumnIndexOrThrow("specs_ar")),
+                usesEn = cursor.getString(cursor.getColumnIndexOrThrow("uses_en")),
+                usesAr = cursor.getString(cursor.getColumnIndexOrThrow("uses_ar")),
+                faultsEn = cursor.getString(cursor.getColumnIndexOrThrow("faults_en")),
+                faultsAr = cursor.getString(cursor.getColumnIndexOrThrow("faults_ar")),
+                testingEn = cursor.getString(cursor.getColumnIndexOrThrow("testing_en")),
+                testingAr = cursor.getString(cursor.getColumnIndexOrThrow("testing_ar")),
+                examplesEn = cursor.getString(cursor.getColumnIndexOrThrow("examples_en")),
+                examplesAr = cursor.getString(cursor.getColumnIndexOrThrow("examples_ar")),
+                similarEn = cursor.getString(cursor.getColumnIndexOrThrow("similar_en")),
+                similarAr = cursor.getString(cursor.getColumnIndexOrThrow("similar_ar")),
+                sources = cursor.getString(cursor.getColumnIndexOrThrow("sources")),
+                confidenceNoteEn = cursor.getString(cursor.getColumnIndexOrThrow("confidence_note_en")),
+                confidenceNoteAr = cursor.getString(cursor.getColumnIndexOrThrow("confidence_note_ar")),
+                isCustomImported = cursor.getInt(cursor.getColumnIndexOrThrow("is_custom_imported")) == 1
             )
         }
         return list
@@ -397,6 +697,6 @@ class ElectroMindDatabase(context: Context) :
 
     companion object {
         private const val DB_NAME = "electromind_local.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
     }
 }
