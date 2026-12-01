@@ -32,6 +32,7 @@ android {
                     "-DLLAMA_BUILD_EXAMPLES=OFF",
                     "-DLLAMA_BUILD_SERVER=OFF",
                     "-DGGML_OPENMP=OFF",
+                    "-DGGML_LLAMAFILE=OFF",
                     "-DBUILD_SHARED_LIBS=OFF"
                 )
             }
