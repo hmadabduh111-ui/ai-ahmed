@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ElectroMind AI</string>
+    <string name="app_subtitle">مساعد الكهرباء والإلكترونيات المحلي دون إنترنت</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_chat">المحادثة</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_calculators">الحاسبات</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_about">حول</string>
+
+    <!-- Model Status & Home -->
+    <string name="model_ready">النموذج المحلي جاهز</string>
+    <string name="model_loading">جارٍ تحميل نموذج GGUF…</string>
+    <string name="model_not_loaded">لا يوجد نموذج GGUF محمّل</string>
+    <string name="model_not_loaded_desc">اختر ملف Qwen2.5-0.5B-Instruct بصيغة GGUF Q4_0 (أقل من 500MB) من الإعدادات لتفعيل الذكاء الاصطناعي التوليدي. المكتبة والحاسبات تعمل فوراً دون نموذج.</string>
+    <string name="model_error_prefix">خطأ في النموذج: %1$s</string>
+    <string name="select_model_btn">اختيار ملف النموذج</string>
+    <string name="open_chat_btn">بدء محادثة تشخيص</string>
+    <string name="quick_tools_title">أدوات الهندسة الكهربائية</string>
+    <string name="recent_sessions_title">أحدث المحادثات</string>
+    <string name="no_recent_sessions">لا توجد محادثات محفوظة بعد.</string>
+    <string name="safety_banner_title">سياسة السلامة والدقة</string>
+    <string name="safety_banner_body">تطبيق تعليمي وإرشادي فقط. لا تعمل على كهرباء المنازل أو الجهد العالي دون تأهيل وفني مختص. يتم التفريق دائماً بين المعلومة المؤكدة والاحتمال.</string>
+
+    <!-- Chat -->
+    <string name="chat_title">محادثة ElectroMind</string>
+    <string name="chat_new">محادثة جديدة</string>
+    <string name="chat_placeholder">صف العطل، رقم القطعة، أو قراءات الملتيميتر…</string>
+    <string name="chat_send">إرسال</string>
+    <string name="chat_stop">إيقاف</string>
+    <string name="chat_generating">جارٍ التوليد محلياً…</string>
+    <string name="chat_kb_active">الربط بقاعدة المعرفة مفعّل</string>
+    <string name="chat_kb_sources">مراجع قاعدة المعرفة المحلية المستخدمة:</string>
+    <string name="chat_no_model_hint">لم يتم تحميل نموذج GGUF محلي بعد. الإجابات أدناه مستخرجة بدقة من قاعدة المعرفة المحلية فقط. يمكنك تحميل النموذج من الإعدادات للتفاعل التوليدي الكامل.</string>
+    <string name="chat_empty_title">اسأل عن الدوائر أو الأعطال أو القياسات</string>
+    <string name="chat_empty_subtitle">جرّب: "كيف أفحص الموسفت بالملتيميتر؟" أو "لماذا ينخفض جهد الشاحن من 5V إلى 2.1V عند التحميل؟"</string>
+    <string name="chat_prompt_chip_1">فحص الموسفت بأمان</string>
+    <string name="chat_prompt_chip_2">أعطال المكثفات</string>
+    <string name="chat_prompt_chip_3">شرح منظم الجهد Buck</string>
+    <string name="chat_prompt_chip_4">تفسير قراءة 0.0V</string>
+
+    <!-- Knowledge Base -->
+    <string name="kb_title">موسوعة الإلكترونيات</string>
+    <string name="kb_search_hint">ابحث عن المكونات، الأعطال، IC، القياسات…</string>
+    <string name="kb_all_categories">الكل</string>
+    <string name="kb_ask_ai">اسأل الذكاء الاصطناعي عن هذا الموضوع</string>
+    <string name="kb_no_results">لا توجد نتائج مطابقة في قاعدة المعرفة المحلية.</string>
+
+    <!-- Calculators -->
+    <string name="calc_title">الحاسبات الكهربائية</string>
+    <string name="calc_subtitle">محرك حسابات هندسي مستقل — لا يعتمد على التخمين</string>
+    <string name="calc_tab_ohms">قانون أوم</string>
+    <string name="calc_tab_power">القدرة</string>
+    <string name="calc_tab_resistors">توالي / توازي</string>
+    <string name="calc_tab_divider">مجزئ الجهد وLED</string>
+    <string name="calc_tab_units">تحويل الوحدات</string>
+    <string name="calc_calculate">احسب</string>
+    <string name="calc_clear">مسح</string>
+    <string name="calc_result">النتيجة المحسوبة</string>
+    <string name="calc_voltage_v">الجهد (فولت V)</string>
+    <string name="calc_current_a">التيار (أمبير A)</string>
+    <string name="calc_resistance_ohm">المقاومة (أوم Ω)</string>
+    <string name="calc_power_w">القدرة (واط W)</string>
+    <string name="calc_add_resistor">إضافة مقاومة</string>
+    <string name="calc_series_total">المكافئة على التوالي</string>
+    <string name="calc_parallel_total">المكافئة على التوازي</string>
+    <string name="calc_vin">جهد الدخل Vin (فولت)</string>
+    <string name="calc_r1">R1 (أوم Ω)</string>
+    <string name="calc_r2">R2 (أوم Ω)</string>
+    <string name="calc_led_vf">جهد تشغيل LED (فولت Vf)</string>
+    <string name="calc_led_if_ma">تيار LED (مللي أمبير mA)</string>
+    <string name="calc_unit_value">القيمة</string>
+    <string name="calc_unit_from">من وحدة</string>
+    <string name="calc_unit_to">إلى وحدة</string>
+
+    <!-- History -->
+    <string name="history_title">سجل المحادثات</string>
+    <string name="history_search_hint">ابحث في المحادثات المحفوظة…</string>
+    <string name="history_delete">حذف</string>
+    <string name="history_empty">لا توجد محادثات محفوظة محلياً حتى الآن.</string>
+    <string name="history_messages_count">%1$d رسالة</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_model_section">نموذج الذكاء الاصطناعي المحلي (GGUF)</string>
+    <string name="settings_model_file">النموذج النشط</string>
+    <string name="settings_pick_model">اختيار ملف .gguf من ذاكرة الهاتف</string>
+    <string name="settings_unload_model">إلغاء تحميل النموذج</string>
+    <string name="settings_delete_model">حذف نسخة النموذج</string>
+    <string name="settings_copying_model">جارٍ التحقق من سلامة الملف واستيراده (%1$d%%)…</string>
+    <string name="settings_recommended_model">الموصى به: Qwen2.5-0.5B-Instruct Q4_0 GGUF (أقل من 500 MB)</string>
+    <string name="settings_perf_section">الأداء وحماية البطارية والذاكرة</string>
+    <string name="settings_context_size">حجم السياق (Tokens)</string>
+    <string name="settings_threads">عدد خيوط المعالج (Threads)</string>
+    <string name="settings_temperature">درجة الإبداع (Temperature)</string>
+    <string name="settings_kb_rag">دعم الإجابات بقاعدة المعرفة المحلية</string>
+    <string name="settings_battery_saver">حماية البطارية والحرارة (وضع LT S40)</string>
+    <string name="settings_language_section">اللغة والاتجاه</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_ar">العربية (يمين إلى يسار)</string>
+    <string name="settings_ram_info">الذاكرة المتاحة: %1$d MB / الإجمالي: %2$d MB</string>
+    <string name="settings_thermal_status">الحالة الحرارية: %1$s</string>
+
+    <!-- About -->
+    <string name="about_title">حول ElectroMind AI</string>
+    <string name="about_version">الإصدار %1$s — يعمل 100% دون إنترنت</string>
+    <string name="about_privacy_title">ضمان الخصوصية والعمل دون إنترنت</string>
+    <string name="about_privacy_body">لا يطلب تطبيق ElectroMind AI أي إذن للوصول إلى الإنترنت في ملف AndroidManifest. لا إعلانات، لا اشتراكات، ولا إرسال أي بيانات أو قياسات إلى أي خادم خارجي.</string>
+    <string name="about_model_title">النموذج اللغوي المحلي الموصى به</string>
+    <string name="about_model_body">مصمم لتشغيل نموذج Qwen2.5-0.5B-Instruct المضغوط بصيغة GGUF Q4_0 (حوالي 380–450 MB) محلياً عبر llama.cpp وJNI/C++ مع دعم mmap وحماية الذاكرة والحرارة.</string>
+    <string name="about_safety_title">إخلاء مسؤولية السلامة الكهربائية</string>
+    <string name="about_safety_body">التطبيق أداة تعليمية وتشخيصية مساعدة. يفرّق بين الحقائق المؤكدة والاحتمالات، يطلب المعلومات الناقصة، لا يخترع قراءات أجهزة فحص، ولا يعطي تعليمات خطرة للعمل على كهرباء المنازل أو الجهد العالي. استعن بفني كهربائي مؤهل عند أي خطر.</string>
+</resources>

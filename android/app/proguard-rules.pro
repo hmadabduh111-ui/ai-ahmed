@@ -1,0 +1,4 @@
+-keep class com.electromind.ai.llm.LlamaBridge { *; }
+-keepclassmembers class com.electromind.ai.llm.LlamaBridge { *; }
+-keep class com.electromind.ai.llm.LlamaStreamCallback { *; }
+-keepclassmembers class com.electromind.ai.llm.LlamaStreamCallback { *; }

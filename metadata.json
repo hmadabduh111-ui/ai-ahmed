@@ -1,0 +1,6 @@
+{
+  "name": "ElectroMind AI",
+  "description": "Offline Android electronics & diagnostics AI project (Kotlin, Jetpack Compose, llama.cpp JNI, SQLite FTS5) with GitHub Actions APK build.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
