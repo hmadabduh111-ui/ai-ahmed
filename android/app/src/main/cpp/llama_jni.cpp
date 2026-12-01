@@ -2,6 +2,7 @@
 #include <android/log.h>
 #include <atomic>
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -103,8 +104,7 @@ Java_com_electromind_ai_llm_LlamaBridge_nativeLoadModel(
     }
 
     llama_model_params model_params = llama_model_default_params();
-    model_params.use_mmap = true;
-    model_params.use_mlock = false;
+    model_params.load_mode = LLAMA_LOAD_MODE_MMAP;
     model_params.n_gpu_layers = 0; // CPU-safe for mid-range mobile devices (LT S40)
 
     llama_model * model = llama_model_load_from_file(model_path, model_params);
@@ -230,7 +230,7 @@ Java_com_electromind_ai_llm_LlamaBridge_nativeGenerate(
     int32_t max_prompt_tokens = std::max(64, g_engine.n_ctx - 128);
     if (static_cast<int32_t>(prompt_tokens.size()) > max_prompt_tokens) {
         size_t trim = prompt_tokens.size() - static_cast<size_t>(max_prompt_tokens);
-        prompt_tokens.erase(prompt_tokens.begin(), prompt_tokens.begin() + static_cast<ptrdiff_t>(trim));
+        prompt_tokens.erase(prompt_tokens.begin(), prompt_tokens.begin() + static_cast<std::ptrdiff_t>(trim));
     }
 
     // Evaluate prompt in chunks matching n_batch (256)
